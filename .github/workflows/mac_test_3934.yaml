@@ -1,0 +1,39 @@
+name: mac test 3934
+permissions:
+  contents: read
+on:
+  push:
+    branches: [mac-test]
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 3
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b
+        with:
+          sdk: stable
+      - run: sw_vers && swiftc --version && dart pub get
+      - name: ActivityKit test with the fix
+        working-directory: pkgs/swiftgen
+        run: |
+          for i in 1 2 3 4; do
+            dart test -r expanded test/large_integration_tests/activity_kit_test.dart && echo "FIXED RUN $i ok" || echo "FIXED RUN $i failed"
+          done
+      # Keeps the new config field, so the new tests compile but it's ignored.
+      - run: git checkout HEAD~2 -- pkgs/swiftgen/lib/src/generator.dart pkgs/ffigen/lib/src/ffigen.dart
+      - name: Without the fix
+        run: |
+          (cd pkgs/swiftgen && dart test -r expanded test/integration/objc_header_test.dart) && echo "ORIGINAL swiftgen ok" || echo "ORIGINAL swiftgen failed"
+          (cd pkgs/ffigen && dart test -r expanded test/unit_tests/temp_dir_test.dart) && echo "ORIGINAL ffigen ok" || echo "ORIGINAL ffigen failed"
+          cd pkgs/swiftgen
+          for i in 1 2 3 4; do
+            dart test -r expanded test/large_integration_tests/activity_kit_test.dart && echo "ORIGINAL RUN $i ok" || echo "ORIGINAL RUN $i failed"
+          done
